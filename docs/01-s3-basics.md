@@ -183,13 +183,24 @@ Then add `--endpoint-url http://localhost:4566` to every command so it goes to F
 ```
 src/main/java/com/flocilab/orders/
 ├── config/
+│   ├── AwsProperties.java         → type-safe binding of aws.* properties
 │   ├── AwsConfig.java             → builds the S3Client (region, endpoint, credentials)
+│   ├── StorageConfig.java         → wires the invoice ObjectStorage bean + a Clock
 │   └── BucketInitializer.java     → on startup: create "invoices" bucket if missing
-└── invoice/
-    ├── InvoiceController.java     → POST /orders/{orderId}/invoice
-    ├── InvoiceStorageService.java → checks it's a PDF, builds the key, calls putObject
-    ├── InvoiceUploadResponse.java → the JSON we return
-    └── InvalidInvoiceException.java → turned into a 400 response
+├── storage/                       → generic storage, knows nothing about invoices
+│   ├── ObjectStorage.java         → interface (port): store(StorageRequest)
+│   ├── S3ObjectStorage.java       → the only class that calls putObject (adapter)
+│   └── StorageRequest / StoredObject / StorageException
+├── invoice/
+│   ├── InvoiceController.java     → POST /orders/{orderId}/invoice
+│   ├── InvoiceStorageService.java → interface for the use case
+│   ├── DefaultInvoiceStorageService.java → validate → build key → store
+│   ├── OrderIdValidator / PdfContentValidator → pluggable rules (InvoiceUploadValidator)
+│   ├── DatePartitionedInvoiceKeyStrategy.java → invoices/yyyy/MM/{orderId}.pdf
+│   ├── InvoiceUploadResponse.java → the JSON we return
+│   └── InvalidInvoiceException.java → turned into a 400 response
+└── web/
+    └── GlobalExceptionHandler.java → 400 / 413 / 502 as problem+json
 samples/
 └── make_invoice.py                → generates fake invoice PDFs to test with
 ```
